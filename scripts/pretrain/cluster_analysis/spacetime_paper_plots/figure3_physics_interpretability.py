@@ -198,8 +198,8 @@ def plot_class_errorbars(
 def main():
 
     # load config file  
-    config_path = "/home/claudia/codes/ML_postprocessing/configs/process_run_GRL.yaml"
-    config = load_config(config_path) 
+    config_path = REPO_ROOT / "configs" / "process_run_GRL.yaml"
+    config = load_config(str(config_path))
 
     output_dir = Path(config["output_files"]["figures_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)

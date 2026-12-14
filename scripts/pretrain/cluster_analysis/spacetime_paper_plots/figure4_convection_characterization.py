@@ -3,12 +3,12 @@ This figure has the goal to demonstrate that we can identify diverse stages of c
  over the Alps. It works on all videos of the training set.
  It will show the graduality of changes (growth, stationarity and decay) between convective 
 classes and the temporal variability over the duration of the video of the convective class properties. 
-The plot has 5 columns (classes 6, 5, 9, 2, 3). The top rows show the temporal evolution of:
+The time-series plot has 5 columns (classes 6, 5, 9, 2, 3) and shows the temporal evolution of:
 - row a: temporal evolution of CTH
 - row b: temporal evolution of cloud cover
 - row c: temporal evolution of precipitation mean
 - row d: temporal evolution of CTH10+ area fraction
-Bottom row (e): scatter plots of class gradient percentiles (25th, 50th, 75th, 95th) for cloud cover
+The separate 2-by-2 scatter plot shows class gradient percentiles (5th, 25th, 50th, 75th, 95th) for cloud cover
 vs CTH, lightning vs precipitation, cloud cover vs precipitation extent and COT30+ vs CTH10+.
 The remaining gradient scatter plots (CTH10+ vs COT30+, CTH vs COT and
 lightning vs precipitation p95) are in a separate figure.
@@ -48,13 +48,14 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-sys.path.append("/home/claudia/codes/ML_postprocessing")
+REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.append(str(REPO_ROOT))
 
 from utils.configs import load_config
 from utils.plotting.class_colors import colors_per_class_codes_grl
 from utils.plotting.plot_class_analysis import style_axis
 # load video summary csv file path from config
-REPO_ROOT = Path("/home/claudia/codes/ML_postprocessing")
 CONFIG_PATH = REPO_ROOT / "configs" / "process_run_GRL.yaml"
 config = load_config(str(CONFIG_PATH))
 
@@ -129,8 +130,6 @@ scatter_columns = [
 ]
 
 # read filename of csv files from config file process_run_GRL.yaml
-config_path = "/home/claudia/codes/ML_postprocessing/configs/process_run_GRL.yaml"
-config = load_config(config_path)
 OUTPUT_DIR = Path(config["output_files"]["figures_dir"])
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 CSV_FILES = {
@@ -268,14 +267,14 @@ def load_all_datasets(video_stats_df):
     return video_stats_df, variable_dfs
 
 
-def plot_gradient_percentile_scatter_row(fig, grid, video_stats_plot_df, panels=None, label_prefix="a"):
+def plot_gradient_percentile_scatter_panels(fig, grid, video_stats_plot_df, panels=None, label_prefix="a"):
     """Scatter of class gradient percentiles (25, 50, 75, 95) for each pair in panels."""
     panels = GRADIENT_SCATTER_PANELS if panels is None else panels
     class_labels = [label for labels in CLASS_TO_PLOT.values() for label in labels]
     class_df = video_stats_plot_df[video_stats_plot_df["label"].isin(class_labels)]
 
     for panel_index, (x_column, y_column, x_label, y_label, title) in enumerate(panels):
-        ax = fig.add_subplot(grid[0, panel_index])
+        ax = fig.add_subplot(grid[panel_index // grid.ncols, panel_index % grid.ncols])
         panel_df = class_df
         if x_column == "euclid_msg_grid_gradient":
             panel_df = class_df[class_df["euclid_msg_grid_mean"] > 0]
@@ -337,7 +336,7 @@ def plot_gradient_percentile_scatter_row(fig, grid, video_stats_plot_df, panels=
         add_panel_label(ax, f"{label_prefix}{panel_index + 1}")
 
 
-def add_gradient_percentile_legend(fig, top=0.95):
+def add_gradient_percentile_legend(fig, top=0.95, left=0.865):
     handles = [
         Line2D(
             [0],
@@ -354,7 +353,7 @@ def add_gradient_percentile_legend(fig, top=0.95):
     fig.legend(
         handles=handles,
         loc="upper left",
-        bbox_to_anchor=(0.865, top),
+        bbox_to_anchor=(left, top),
         ncol=1,
         frameon=False,
         fontsize=LEGEND_FONTSIZE,
@@ -369,7 +368,7 @@ def add_gradient_percentile_legend(fig, top=0.95):
     fig.legend(
         handles=fit_handles,
         loc="upper left",
-        bbox_to_anchor=(0.865, fit_top),
+        bbox_to_anchor=(left, fit_top),
         ncol=1,
         frameon=False,
         fontsize=LEGEND_FONTSIZE,
@@ -384,7 +383,7 @@ def create_extra_scatter_figure(video_stats_plot_df, output_filename):
         1, len(EXTRA_GRADIENT_SCATTER_PANELS), left=0.08, right=0.84,
         top=0.88, bottom=0.18, wspace=0.55,
     )
-    plot_gradient_percentile_scatter_row(
+    plot_gradient_percentile_scatter_panels(
         fig, grid, video_stats_plot_df, panels=EXTRA_GRADIENT_SCATTER_PANELS, label_prefix=""
     )
     add_gradient_percentile_legend(fig)
@@ -429,37 +428,38 @@ def create_finite_difference_figure(variable_dfs, output_filename):
     plt.close(fig)
 
 
-def create_figure(video_stats_plot_df, variable_dfs, output_filename):
+def create_gradient_scatter_figure(video_stats_plot_df, output_filename):
+    print(f"Plotting {output_filename}...")
+    fig = plt.figure(figsize=(17, 14))
+    grid = fig.add_gridspec(
+        2, 2, left=0.08, right=0.74,
+        top=0.9, bottom=0.1, hspace=0.6, wspace=0.15,
+    )
+    plot_gradient_percentile_scatter_panels(
+        fig, grid, video_stats_plot_df, label_prefix="a"
+    )
+    add_gradient_percentile_legend(fig, left=0.76)
+    add_class_legend(fig, left=0.76)
+    plt.savefig(OUTPUT_DIR / output_filename, dpi=300)
+    plt.close(fig)
+
+
+def create_time_series_figure(variable_dfs, output_filename):
     print(f"Plotting {output_filename}...")
     n_rows = len(PLOTS_SPEC_SELECTED)
     n_columns = len(CLASS_TO_PLOT)
-    time_series_height = TIME_SERIES_ROW_HEIGHT_INCHES * n_rows
-    top_margin, row_gap, bottom_margin = 1.0, 1.6, 1.2
-    fig_height = top_margin + time_series_height + row_gap + SCATTER_ROW_HEIGHT_INCHES + bottom_margin
-    fig = plt.figure(figsize=(25, fig_height))
-
-    time_series_top = 1 - top_margin / fig_height
-    time_series_bottom = time_series_top - time_series_height / fig_height
-    time_series_grid = fig.add_gridspec(
+    fig = plt.figure(figsize=(25, TIME_SERIES_ROW_HEIGHT_INCHES * n_rows + 1.5))
+    grid = fig.add_gridspec(
         n_rows, n_columns, left=0.08, right=0.84,
-        top=time_series_top, bottom=time_series_bottom,
+        top=0.96, bottom=0.05,
         hspace=MAIN_ROW_HSPACE, wspace=0.12,
     )
 
-    scatter_top = time_series_bottom - row_gap / fig_height
-    scatter_bottom = scatter_top - SCATTER_ROW_HEIGHT_INCHES / fig_height
-    scatter_grid = fig.add_gridspec(
-        1, len(GRADIENT_SCATTER_PANELS), left=0.08, right=0.84,
-        top=scatter_top, bottom=scatter_bottom, wspace=0.6,
-    )
-    plot_gradient_percentile_scatter_row(
-        fig, scatter_grid, video_stats_plot_df, label_prefix=chr(ord("a") + n_rows)
-    )
     axes = np.empty((n_rows, n_columns), dtype=object)
     for row in range(n_rows):
         for column in range(n_columns):
             axes[row, column] = fig.add_subplot(
-                time_series_grid[row, column], sharey=axes[row, 0] if column else None
+                grid[row, column], sharey=axes[row, 0] if column else None
             )
 
     for i, (variable_name, plot_spec) in enumerate(PLOTS_SPEC_SELECTED.items()):
@@ -473,7 +473,6 @@ def create_figure(video_stats_plot_df, variable_dfs, output_filename):
         for ax in axes[i, 1:]:
             ax.tick_params(axis="y", labelleft=False)
 
-    add_gradient_percentile_legend(fig, top=scatter_top)
     add_class_legend(fig)
     add_percentile_legend(fig, frameon=False)
     plt.savefig(OUTPUT_DIR / output_filename, dpi=300)
@@ -683,7 +682,7 @@ def plot_variable_time_series_on_axes(
         ax.set_xticks(frames)
         ax.tick_params(axis="both", labelsize=TICK_LABEL_FONTSIZE)
 
-def add_class_legend(fig):
+def add_class_legend(fig, left=0.865):
     handles = [
         Line2D(
             [0],
@@ -700,7 +699,7 @@ def add_class_legend(fig):
     fig.legend(
         handles=handles,
         loc="center left",
-        bbox_to_anchor=(0.865, 0.5),
+        bbox_to_anchor=(left, 0.5),
         ncol=1,
         frameon=False,
         fontsize=23,
@@ -768,9 +767,10 @@ def main():
     video_stats_df = clean_variable_df(pd.read_csv(CSV_FILES["training_video_summary"]))
 
     video_stats_plot_df, variable_dfs = load_all_datasets(video_stats_df)
-    create_figure(video_stats_plot_df, variable_dfs, "figure4_convection_characterization.png")
-    create_extra_scatter_figure(video_stats_plot_df, "figure4_additional_scatter_plots.png")
-    create_finite_difference_figure(variable_dfs, "figure4_additional_finite_differences.png")
+    create_time_series_figure(variable_dfs, "figure4_convection_characterization.png")
+    create_gradient_scatter_figure(video_stats_plot_df, "figure5_gradient_scatter_plots.png")
+    create_extra_scatter_figure(video_stats_plot_df, "figure5_additional_scatter_plots.png")
+    create_finite_difference_figure(variable_dfs, "figure5_additional_finite_differences.png")
 
 
 def plot_scatter_row(fig, axes, video_stats_plot_df, class_2_plot):

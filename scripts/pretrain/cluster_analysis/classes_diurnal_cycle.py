@@ -59,7 +59,10 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-sys.path.append("/home/claudia/codes/ML_postprocessing")
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.append(str(REPO_ROOT))
 
 from utils.configs import load_config
 from scripts.pretrain.cluster_analysis.var_class_temporal_series import read_csv_to_dataframe
@@ -67,16 +70,9 @@ from utils.plotting.class_colors import colors_per_class1_names, class_groups
 from utils.plotting.plot_class_analysis import plot_hourly_histogram
 
 
-# Add the repository root so top-level packages such as `utils` resolve
-# regardless of the directory from which this script is launched.
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-if REPO_ROOT not in sys.path:
-    sys.path.append(REPO_ROOT)
-
-
 # read filename of csv files from config file process_run_GRL.yaml
-config_path = "/home/claudia/codes/ML_postprocessing/configs/process_run_GRL.yaml"
-config = load_config(config_path)
+config_path = REPO_ROOT / "configs" / "process_run_GRL.yaml"
+config = load_config(str(config_path))
 CSV_FILES = {
     "training": config["output_files"]["training_video_summary"],
     "testing": config["output_files"]["testing_video_summary"],
@@ -463,8 +459,5 @@ def derive_time_class(df: pd.DataFrame) -> pd.DataFrame:
     return video_df.reset_index(drop=True)
 
 if __name__ == "__main__":
-    config_path = "/home/claudia/codes/ML_postprocessing/configs/process_run_GRL.yaml"
-    config = load_config(config_path) 
-
     args = parse_args()
     main(mode=args.mode)

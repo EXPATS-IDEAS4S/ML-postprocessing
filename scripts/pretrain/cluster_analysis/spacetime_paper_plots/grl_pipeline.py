@@ -2,7 +2,7 @@
 GRL pipeline script to run all figure generation scripts in order.
 Usage:
 conda activate vissl
-python scripts/pretrain/cluster_analysis/grl_plots/grl_pipeline.py
+python scripts/pretrain/cluster_analysis/spacetime_paper_plots/grl_pipeline.py
 """
 
 from __future__ import annotations

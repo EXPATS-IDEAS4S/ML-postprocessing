@@ -42,15 +42,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 from pathlib import Path
 
-sys.path.append("/home/claudia/codes/ML_postprocessing")
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.append(str(REPO_ROOT))
 
 from utils.configs import load_config
 from utils.plotting.plot_class_analysis import plot_hourly_histogram, style_axis as base_style_axis
 from utils.plotting.class_colors import colors_per_class_codes_grl
 
 # read filename of csv files from config file process_run_GRL.yaml
-config_path = "/home/claudia/codes/ML_postprocessing/configs/process_run_GRL.yaml"
-config = load_config(config_path)
+config_path = REPO_ROOT / "configs" / "process_run_GRL.yaml"
+config = load_config(str(config_path))
 CSV_FILES = {
     "training": config["output_files"]["training_video_summary"],
     "testing": config["output_files"]["testing_video_summary"],

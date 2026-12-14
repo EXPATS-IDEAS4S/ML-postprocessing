@@ -188,13 +188,13 @@ visualization:
 # ==========================
 output_files:
   run_name: grl_2026_k10
-  training_csv_cth10plus: /sat_data/output/grl_2026_k10/csv/crops_stats_var-cth10plus_stats-fraction_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
-  training_csv_cth: /sat_data/output/grl_2026_k10/csv/crops_stats_var-cth_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv 
-  training_csv_cma: /sat_data/output/grl_2026_k10/csv/crops_stats_var-cma_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv 
-  training_csv_cot: /sat_data/output/grl_2026_k10/csv/crops_stats_var-cot_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
-  training_csv_cot30plus: /sat_data/output/grl_2026_k10/csv/crops_stats_var-cot30plus_stats-fraction_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
-  training_csv_precipitation: /sat_data/output/grl_2026_k10/csv/crops_stats_var-precipitation_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
-  training_csv_euclid_msg_grid: /sat_data/output/grl_2026_k10/csv/crops_stats_var-euclid_msg_grid_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_csv_cth10plus: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_stats_var-cth10plus_stats-fraction_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_csv_cth: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_stats_var-cth_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_csv_cma: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_stats_var-cma_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_csv_cot: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_stats_var-cot_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_csv_cot30plus: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_stats_var-cot30plus_stats-fraction_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_csv_precipitation: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_stats_var-precipitation_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_csv_euclid_msg_grid: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_stats_var-euclid_msg_grid_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
   training_video_summary: /sat_data/output/grl_2026_k10/csv/crops_video_summary_vars-cth-cma-cot-precipitation-euclid_msg_grid-cth10plus-cot30plus_stats-mean-std-gradient_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
   training_cloud_motion: /sat_data/output/grl_2026_k10/csv/cloud_motion_training_all.csv
   testing_video_summary: /sat_data/output/grl_2026_k10/csv/crops_video_summary_vars-cth-cma-cot-precipitation-euclid_msg_grid-cth10plus-cot30plus_stats-mean-std-gradient_frames-8_timedim_grl_2026_k10_test_all_58095_imergmin.csv
@@ -206,12 +206,12 @@ output_files:
   testing_csv_cot30plus: /sat_data/output/grl_2026_k10/csv/crops_stats_var-cot30plus_stats-fraction_frames-8_timedim_grl_2026_k10_test_all_58095_imergmin.csv
   testing_csv_precipitation: /sat_data/output/grl_2026_k10/csv/crops_stats_var-precipitation_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_test_all_58095_imergmin.csv
   testing_csv_euclid_msg_grid: /sat_data/output/grl_2026_k10/csv/crops_stats_var-euclid_msg_grid_stats-50-95-25-75_frames-8_timedim_grl_2026_k10_test_all_58095_imergmin.csv
-  figures_dir: /sat_data/output/grl_2026_k10/figs/
+  figures_dir: /expats-sfs/analysis/claudia_spacetime_paper_26/npj_26_k10/
   features_training: /sat_data/output/grl_2026_k10/csv/grl_2026_k10-features_backbone_r2dplus1_cropres_100x100_inputvars_1_cm_epochs_800.csv
   features_testing: /sat_data/fig/grl_2026_k10/test/features_test_dataset_ESSL_grl_2026_k10.csv
   csv_dir: /sat_data/output/grl_2026_k10/csv/
   testing_video_summary_temporal: /sat_data/output/grl_2026_k10/csv/crops_video_summary_with_temporal_sequence_labels.csv
-  training_video_summary_temporal: /sat_data/output/grl_2026_k10/csv/crops_video_summary_vars-cth-cma-cot-precipitation-euclid_msg_grid-cth10plus-cot30plus-prec_fraction-precipitation_p95_stats-mean-std-gradient_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
+  training_video_summary_temporal: /expats-sfs/analysis/claudia_spacetime_paper_26/output/grl_2026_k10/csv/crops_video_summary_vars-cth-cma-cot-precipitation-euclid_msg_grid-cth10plus-cot30plus-prec_fraction-precipitation_p95_stats-mean-std-gradient_frames-8_timedim_grl_2026_k10_all_240216_imergmin.csv
   training_features_distances_centroid: /sat_data/output/grl_2026_k10/csv/grl_2026_k10-features_backbone_r2dplus1_cropres_100x100_inputvars_1_cm_epochs_800.csv
   csv_temp_analysis_south_day: /sat_data/output/grl_2026_k10/csv/crops_video_summary_with_temporal_sequence_labels_south_day.csv
   csv_temp_analysis_south_night: /sat_data/output/grl_2026_k10/csv/crops_video_summary_with_temporal_sequence_labels_south_night.csv
