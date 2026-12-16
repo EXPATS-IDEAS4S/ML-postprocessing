@@ -12,21 +12,43 @@ This code produces the structural layout for Figure 2, with 2 main rows:
             that are 75th and 25th percentiles of the distribution, respectively.
         - plot the distributions of the classes in the northern and southern parts of the domain
 
-The current implementation can generate two variants:
+Available variants:
+- --animate: eight distinct crops per class, smallest stored score first (farthest from the centroid).
+- --animate --farthest: centroid representative first, then its seven nearest alternatives.
+  The stored score is d′ = 1 − d, so descending scores give ascending distances.
 - Figure 2: class box plus the 8 frames of the centroid video for each class.
 - Figure 2bis: class box plus the first frame of the centroid video and the
     first frame of the 8 next-largest-distance videos for each class.
 
-how to call the script:
-python scripts/pretrain/cluster_analysis/grl_plots/figure2_classes_representativity.py
- with figure2bis flag if needed, e.g.:
-python scripts/pretrain/cluster_analysis/grl_plots/figure2_classes_representativity.py --figure2bis
+Run from this directory:
+python figure2_classes_representativity.py --animate --output figure2_animated.apng
+python figure2_classes_representativity.py --animate --crop-dir /path/to/1 --output figure2_animated.mp4
+
+MP4 requires ffmpeg on PATH or the imageio-ffmpeg package. Use --template
+with the original full-resolution Figure 2 PNG to retain its exact background.
+
+
+Instructions on how to run to obtain what;
+python figure2_classes_representativity.py \
+    --animate \
+    --farthest \
+    --crop-dir /tmp/far2/1 \
+    --output figure2_farthest.mp4
+It will:
+- Select the eight largest \(d'=1-d\) values per class.
+- Label columns Centroid, Near 1, …, Near 7.
+- Animate all 80 crops synchronously.
+- Preserve panels 2b–2d.
+The --farthest flag refers to the largest stored values of \(d'\), corresponding to the nearest crops in feature space.
 """
 
 from __future__ import annotations
 import pandas as pd
 
 import argparse
+import shutil
+import subprocess
+import tarfile
 import sys
 from pathlib import Path
 
@@ -55,6 +77,7 @@ OUTPUT_FILENAME = "figure2_classes_representativity_structure.png"
 OUTPUT_FILENAME_BIS = "figure2bis_classes_representativity_structure.png"
 N_CLASSES = 10
 N_FRAMES = 8
+N_ANIMATED_CROPS = 8
 N_CLOSEST_VIDEOS = 8
 OUTPUT_DPI = 220
 TRANSITION_GAMMA = 0.5
@@ -158,7 +181,30 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Plot the Figure 2bis variant with the centroid first frame and the 8 largest-distance videos per class.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--animate", action="store_true",
+        help="Play eight distinct crops per class in sync (APNG or MP4).",
+    )
+    parser.add_argument(
+        "--farthest", action="store_true",
+        help="With --animate, select the largest stored scores (d′ = 1 − d), nearest to the centroid first.",
+    )
+    parser.add_argument("--template", type=Path, help="Original 3960 × 4400 Figure 2 PNG to preserve outside panel 2a.")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--archive", type=Path, help="Read selected NetCDF crops from a tar.gz archive.")
+    sources.add_argument("--crop-dir", type=Path, help="Directory of extracted NetCDF crops for --animate, in place of PNGs.")
+    parser.add_argument("--distances-csv", type=Path, help="Override the training distances CSV.")
+    parser.add_argument("--summary-csv", type=Path, help="Override the training video summary CSV.")
+    args = parser.parse_args()
+    if args.farthest and not args.animate:
+        parser.error("--farthest requires --animate")
+    if (args.crop_dir or args.archive or args.template) and not args.animate:
+        parser.error("--crop-dir, --archive and --template require --animate")
+    if args.animate and args.figure2bis:
+        parser.error("--animate requires the Figure 2 time series, not Figure 2bis")
+    if args.animate and args.output and Path(args.output).suffix.lower() not in {".apng", ".mp4"}:
+        parser.error("Use an .apng or .mp4 output path for --animate")
+    return args
 
 
 def resolve_output_path(output_argument: str | None, *, figure2bis: bool = False) -> Path:
@@ -205,13 +251,72 @@ def get_preview_frame_path(row: pd.Series, frame_index: int = 0) -> str | None:
     return None
 
 
-def draw_class_and_frames(parent_spec, centroid_videos_df, fig: plt.Figure) -> None:
+def select_animation_crops(features_df: pd.DataFrame, *, farthest: bool = False) -> pd.DataFrame:
+    """Rank by the stored score d′ = 1 − d. The legacy farthest flag selects the largest scores."""
+    ranked = (
+        features_df.loc[features_df["label"].isin(range(N_CLASSES))]
+        .sort_values(["label", "distance"], ascending=[True, not farthest], kind="stable")
+        .drop_duplicates(["label", "crop"])
+        .groupby("label", sort=False)
+        .head(N_ANIMATED_CROPS)
+        .copy()
+    )
+    counts = ranked.groupby("label").size().reindex(range(N_CLASSES), fill_value=0)
+    if (counts < N_ANIMATED_CROPS).any():
+        raise ValueError(f"Too few distinct crops for classes {counts[counts < N_ANIMATED_CROPS].index.tolist()}")
+    ranked["rank"] = ranked.groupby("label").cumcount()
+    return ranked
+
+
+def read_netcdf_video(crop: str, folder: Path | None = None, content=None) -> np.ndarray:
+    from netCDF4 import Dataset
+
+    with Dataset(str(folder / crop) if folder else crop, memory=content) as dataset:
+        temperatures = dataset["IR_108_cm"][:]
+    if temperatures.shape[0] != N_FRAMES:
+        raise ValueError(f"Expected {N_FRAMES} time steps for {crop}")
+    # Reproduce ML_data_generator/plotting/make_img_from_nc.py's gray_r PNGs.
+    return plt.get_cmap("gray_r")(mcolors.Normalize(240, 320, clip=True)(temperatures), bytes=True)
+
+
+def load_animation_videos(ranked, crop_dir=None, archive=None):
+    """Read each unique crop once. Scan a compressed archive only once."""
+    keys = {row.crop: (row.label, row.rank) for row in ranked.itertuples()}
+    if crop_dir:
+        return {key: read_netcdf_video(crop, crop_dir) for crop, key in keys.items()}
+    if archive is None and not Path(ranked.iloc[0]["t0"]).is_file():
+        candidate = Path("/expats-sfs/crops/grl_2026/crops.tar.gz")
+        if candidate.is_file():
+            archive = candidate
+    if archive is None:
+        return {
+            keys[row["crop"]]: np.stack([plt.imread(row[f"t{i}"]) for i in range(N_FRAMES)])
+            for _, row in ranked.iterrows()
+        }
+
+    print(f"Reading {len(keys)} selected videos from {archive} ...", flush=True)
+    videos = {}
+    with tarfile.open(archive, "r|*", bufsize=1024 * 1024) as stream:
+        for member in stream:
+            crop = Path(member.name).name
+            if member.isfile() and crop in keys:
+                with stream.extractfile(member) as source:
+                    videos[keys.pop(crop)] = read_netcdf_video(crop, content=source.read())
+                if not keys:
+                    break
+    if keys:
+        raise FileNotFoundError(f"Missing crops in {archive}: {sorted(keys)}")
+    return videos
+
+
+def draw_class_and_frames(parent_spec, centroid_videos_df, fig: plt.Figure, *, videos=None, artists=None, farthest=False):
+    n_columns = N_FRAMES if videos is None else N_ANIMATED_CROPS
     subgrid = parent_spec.subgridspec(
         N_CLASSES,
-        N_FRAMES + 1,
+        n_columns + 1,
         wspace=0.005,
         hspace=0.04,
-        width_ratios=[1.0] * (N_FRAMES + 1),
+        width_ratios=[1.0] * (n_columns + 1),
     )
     anchor_ax = None
 
@@ -243,11 +348,22 @@ def draw_class_and_frames(parent_spec, centroid_videos_df, fig: plt.Figure) -> N
         centroid_videos_class = centroid_videos_df[
             centroid_videos_df["label"] == class_index
         ]
-        for frame_index in range(N_FRAMES):
+        for frame_index in range(n_columns):
             frame_ax = fig.add_subplot(subgrid[class_index, frame_index + 1])
             style_square_axis(frame_ax)
             if class_index == 0:
-                frame_ax.set_title(f"T{frame_index + 1}", fontsize=FONT_SIZE_TEXT, pad=8)
+                title = f"T{frame_index + 1}"
+                if videos is not None:
+                    if farthest:
+                        title = "Centroid" if frame_index == 0 else f"Near {frame_index}"
+                    else:
+                        title = f"Far {frame_index + 1}"
+                frame_ax.set_title(title, fontsize=FONT_SIZE_TEXT, pad=8)
+
+            if videos is not None:
+                video = videos[class_index, frame_index]
+                artists.append((frame_ax.imshow(video[0], aspect="equal"), video))
+                continue
 
             if centroid_videos_class.empty:
                 frame_ax.text(
@@ -640,7 +756,7 @@ def draw_spatial_placeholder(ax: plt.Axes, fig: plt.Figure, features_df) -> None
     )
     style_axis(ax)
 
-def build_figure(*, figure2bis: bool = False) -> plt.Figure:
+def build_figure(*, figure2bis: bool = False, artists=None, crop_dir=None, archive=None, farthest=False) -> plt.Figure:
 
     # call function to create input dataset
     features_df, centroid_videos_df = prepare_input_data(figure2bis=figure2bis)
@@ -668,7 +784,13 @@ def build_figure(*, figure2bis: bool = False) -> plt.Figure:
             fig,
         )
     else:
-        top_row_anchor_ax = draw_class_and_frames(outer[0], centroid_videos_df, fig)
+        videos = None
+        if artists is not None:
+            ranked = select_animation_crops(features_df, farthest=farthest)
+            videos = load_animation_videos(ranked, crop_dir, archive)
+        top_row_anchor_ax = draw_class_and_frames(
+            outer[0], centroid_videos_df, fig, videos=videos, artists=artists, farthest=farthest
+        )
 
     bottom = outer[1].subgridspec(
         2,
@@ -736,11 +858,96 @@ def build_figure(*, figure2bis: bool = False) -> plt.Figure:
     return fig
 
 
+def save_animation(fig, artists, output_path: Path, template=None) -> None:
+    """Play all selected crops at the same relative time step."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from PIL import Image
+
+    fig.set_dpi(OUTPUT_DPI)
+    canvas = FigureCanvasAgg(fig)
+    background = None
+    if template:
+        with Image.open(template) as original:
+            background = original.convert("RGBA")
+        if background.size != (3960, 4400):
+            raise ValueError("--template requires the original 3960 × 4400 Figure 2 layout")
+        # Pixel bounds of the headings and framed cells in the published layout.
+        regions = [(690, 183, 3590, 255)]
+        regions.extend(
+            (x, y, x + 248, y + 248)
+            for y in range(264, 2560, 255)
+            for x in (739, 1105, 1470, 1836, 2201, 2566, 2932, 3297)
+        )
+    frames = []
+    for step in range(N_FRAMES):
+        for image, video in artists:
+            image.set_data(video[step])
+        canvas.draw()
+        rendered = Image.fromarray(np.asarray(canvas.buffer_rgba()))
+        if background is None:
+            frames.append(rendered.copy())
+        else:
+            frame = background.copy()
+            for box in regions:
+                frame.paste(rendered.crop(box), box)
+            frames.append(frame)
+
+    if output_path.suffix.lower() == ".mp4":
+        encoder = shutil.which("ffmpeg")
+        if not encoder:
+            from imageio_ffmpeg import get_ffmpeg_exe
+            encoder = get_ffmpeg_exe()
+        width, height = frames[0].size
+        command = [
+            encoder, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
+            "-s", f"{width}x{height}", "-framerate", "2", "-i", "pipe:0",
+            "-vf", "scale=1944:2160:flags=lanczos,fps=24", "-c:v", "libx264",
+            "-crf", "13", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output_path),
+        ]
+        with subprocess.Popen(command, stdin=subprocess.PIPE) as process:
+            with process.stdin:
+                for frame in frames:
+                    process.stdin.write(frame.tobytes())
+            if process.wait():
+                raise subprocess.CalledProcessError(process.returncode, command)
+        return
+
+    frames[0].save(
+        output_path, format="PNG", save_all=True, append_images=frames[1:],
+        duration=500, loop=0, dpi=(OUTPUT_DPI, OUTPUT_DPI),
+    )
+
+
 def main() -> None:
     args = parse_args()
+    if args.animate:
+        # The mounted paper dataset stores the two training tables together.
+        summary = Path(config["output_files"]["training_video_summary_temporal"])
+        for key, path in CSV_FILES.items():
+            fallback = summary if key == "training_video_summary" else summary.with_name(Path(path).name)
+            if not Path(path).is_file() and fallback.is_file():
+                CSV_FILES[key] = fallback
+    if args.distances_csv:
+        CSV_FILES["training_distances"] = args.distances_csv
+    if args.summary_csv:
+        CSV_FILES["training_video_summary"] = args.summary_csv
     output_path = resolve_output_path(args.output, figure2bis=args.figure2bis)
     if args.figure2bis:
         print("Generating Figure 2bis with centroid previews and largest-distance videos per class.")
+    if args.animate:
+        artists = []
+        fig = build_figure(
+            artists=artists, crop_dir=args.crop_dir, archive=args.archive, farthest=args.farthest
+        )
+        if not args.output:
+            suffix = "_farthest" if args.farthest else ""
+            output_path = output_path.with_name(f"{output_path.stem}{suffix}.apng")
+        try:
+            save_animation(fig, artists, output_path, args.template)
+        finally:
+            plt.close(fig)
+        print(f"Saved animated Figure 2 to {output_path}")
+        return
     fig = build_figure(figure2bis=args.figure2bis)
     fig.savefig(output_path, dpi=OUTPUT_DPI)
     plt.close(fig)
