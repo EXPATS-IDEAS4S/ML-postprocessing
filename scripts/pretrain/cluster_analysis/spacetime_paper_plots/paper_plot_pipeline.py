@@ -19,10 +19,11 @@ FIGURE_SCRIPTS = {
     "figure1": SCRIPT_DIR / "figure1_data_methods.py",
     "figure2": SCRIPT_DIR / "figure2_classes_representativity.py",
     "figure3": SCRIPT_DIR / "figure3_physics_interpretability.py",
-    "figure4": SCRIPT_DIR / "figure4_convection_characterization.py",
-    "figure_sup1": SCRIPT_DIR / "figure_sup1_PCA_convection.py",
+    "figure4": SCRIPT_DIR / "figure4_PCA_convection.py",
+    "figure5": SCRIPT_DIR / "figure56_convection_characterization.py",
+    "figure6": SCRIPT_DIR / "figure6_convection_scatter.py",
 }
-DEFAULT_ORDER = ["figure1", "figure2", "figure3", "figure4", "figure_sup1"]
+DEFAULT_ORDER = ["figure1", "figure2", "figure3", "figure4", "figure5", "figure6"]
 
 
 def parse_args() -> argparse.Namespace:
