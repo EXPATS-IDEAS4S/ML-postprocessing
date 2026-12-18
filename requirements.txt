@@ -208,6 +208,7 @@ openjpeg=2.5.0=h7d73246_1
 openssl=3.1.7=hb9d3cd8_0
 opentsne=1.0.1=pypi_0
 packaging=24.0=pyhd8ed1ab_0
+openpyxl=3.1.5=pypi_0
 pandas=2.0.3=pypi_0
 pandocfilters=1.5.1=pypi_0
 parameterized=0.7.4=pypi_0
