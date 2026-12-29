@@ -1,8 +1,34 @@
-"""
-Plot convection gradient percentiles from the training video summary.
-Author: claudia Acquistapace
-Date: 2026-12-17
+"""Create convection-gradient plots, fit tables, and bootstrap intervals.
 
+Input:
+    The CSV at ``output_files.training_video_summary_temporal`` in
+    ``configs/process_run_GRL.yaml``. It must contain per-video class labels
+    (``label``) and the gradient columns used by the scatter panels. The data
+    is cleaned with ``clean_variable_df`` before analysis.
+
+Processing:
+    For each panel, calculate the 5th, 25th, 50th, 75th, and 95th percentiles
+    within each class, then average those points equally across the classes in
+    each regime. Fit a polynomial of degree ``FIT_DEGREE`` (linear by default)
+    to each regime's five points and report the coefficients and R-squared.
+    Calculate 95% percentile-bootstrap intervals for the coefficients by
+    resampling paired video rows within each class (1,000 replicates, seed 42).
+    Lightning panels include only videos with positive mean lightning counts.
+    Cloud-cover fit coefficients are reported per percentage point per hour;
+    the scatter plots retain the input fraction-per-hour scale.
+
+Outputs:
+    Files are saved in the configured ``output_files.figures_dir``:
+    - ``figure5_gradient_scatter_plots.png``: four primary gradient panels.
+    - ``figure5_additional_scatter_plots.png``: three additional panels.
+    - ``figure6_convective_asymmetry.png``: developing-versus-weakening slope
+      comparison across the four primary panels when ``FIT_DEGREE`` is 1.
+    - ``figure6_convection_fits.xlsx``: fit tables on the ``Figure 6`` and
+      ``Additional`` sheets, with analysis settings and input path on ``Methods``.
+
+
+author: Claudia Acquistapace
+Date: 2026-12-17, reviewed by Claudia Acquistapace on 27 December 2026
 """
 
 import sys
