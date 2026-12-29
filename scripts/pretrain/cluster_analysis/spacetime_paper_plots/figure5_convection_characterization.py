@@ -1,4 +1,34 @@
-"""Plot convection time series and finite differences across training videos."""
+"""Plot class-wise convection time series and changes across training videos.
+
+Input:
+    Seven training time-series CSVs configured in
+    ``configs/process_run_GRL.yaml``: cloud-top height (CTH), cloud optical
+    thickness (COT), lightning counts, CTH10+ and COT30+ area fractions, cloud
+    cover (CMA), and precipitation. Rows are cleaned with
+    ``clean_variable_df`` and are expected to include crop, class label, time,
+    and the configured variable-value columns.
+
+Processing:
+    Keep the first eight time-ordered frames for each crop, using only complete
+    eight-frame crops and excluding unclassified rows (label -100). For each
+    class and frame, calculate the 25th, 50th, and 75th percentiles of the
+    configured summary/value column. Plot changes relative to frame 0 and
+    annotate the fitted linear slope across frames for each class. Lightning
+    data is restricted to crops with a positive total count.
+
+Outputs:
+    Both images are saved in the configured ``output_files.figures_dir``:
+    - ``figure4_convection_characterization.png``: four selected variables
+      (CTH, cloud cover, precipitation, and CTH10+ area fraction).
+    - ``figure5_additional_finite_differences.png``: all seven variables.
+    In both figures, lines show class-wise changes from frame 0 across the
+    configured convective groups; slope annotations use each class's central
+    (50th-percentile) time series.
+
+author: Claudia Acquistapace
+Date: 2026-12-17, reviewed by Claudia Acquistapace on 27 December 2026
+
+"""
 
 import sys
 from pathlib import Path
