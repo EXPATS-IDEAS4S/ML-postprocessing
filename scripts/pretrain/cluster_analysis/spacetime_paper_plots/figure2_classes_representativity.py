@@ -893,6 +893,11 @@ def save_animation(fig, artists, output_path: Path, template=None) -> None:
             frames.append(frame)
 
     if output_path.suffix.lower() == ".mp4":
+        # Preserve the full-resolution first frame before FFmpeg scales the video.
+        snapshot = output_path.with_name(f"{output_path.stem}_first_frame.png")
+        frames[0].save(snapshot, dpi=(OUTPUT_DPI, OUTPUT_DPI))
+        print(f"Saved first frame to {snapshot}")
+
         encoder = shutil.which("ffmpeg")
         if not encoder:
             from imageio_ffmpeg import get_ffmpeg_exe

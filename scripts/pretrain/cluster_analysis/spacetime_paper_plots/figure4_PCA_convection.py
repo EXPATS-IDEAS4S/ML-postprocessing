@@ -81,6 +81,12 @@ REPO_ROOT = (Path(__file__).resolve().parents[4]
 if str(REPO_ROOT) not in sys.path:
 	sys.path.append(str(REPO_ROOT))
 
+from utils.plotting.plot_class_analysis import style_axis
+if __package__:
+    from . import convection_plot_common as style
+else:
+    import convection_plot_common as style
+
 try:
     from utils.configs import load_config
     from utils.plotting.class_colors import colors_per_class_codes_grl
@@ -335,11 +341,11 @@ def save_heatmap(affinity_csv, classes, target, title):
 
 
 LOADING_LABELS = {
-    "cma_mean": "CMA",
+    "cma_mean": "CC",
     "cth_mean": "CTH",
-    "cth10plus_mean": "CTH > 10 km",
+    "cth10plus_mean": "CTH ≥ 10 km",
     "cot_mean": "COT",
-    "cot30plus_mean": "COT > 30",
+    "cot30plus_mean": "COT ≥ 30",
     "prec_fraction_mean": "Prec. fraction",
     "precipitation_mean": "Mean precip.*",
     "precipitation_p95_mean": "P95 precip.*",
@@ -349,8 +355,7 @@ POSITIVE_COLOR, POSITIVE_DARK = "#A5473E", "#2A1410"
 NEGATIVE_COLOR, NEGATIVE_DARK = "#3A5F95", "#141C2E"
 LOADING_FULL_SCALE = 1.05
 TILE_ASPECT = 0.5
-SUMMARY_FONT = 22
-TITLE_FONTSIZE = 23
+OUTPUT_DPI = 300
 
 
 def loading_tile_color(value):
@@ -365,9 +370,9 @@ def plot_loading_tiles(ax, loadings, title, max_rows):
     ax.set_aspect(TILE_ASPECT)
     ax.axis("off")
     for column, component in enumerate(loadings.columns):
-        ax.text(column + 0.5, -0.6, component, ha="center", va="center", fontsize=SUMMARY_FONT)
+        ax.text(column + 0.5, -0.6, component, ha="center", va="center", fontsize=style.AXIS_LABEL_FONTSIZE)
     for row, (variable, values) in enumerate(loadings.iterrows()):
-        ax.text(-0.1, row + 0.5, LOADING_LABELS[variable], ha="right", va="center", fontsize=SUMMARY_FONT)
+        ax.text(-0.1, row + 0.5, LOADING_LABELS[variable], ha="right", va="center", fontsize=style.AXIS_LABEL_FONTSIZE)
         for column, value in enumerate(values):
             ax.add_patch(FancyBboxPatch(
                 (column + 0.04, row + 0.06), 0.92, 0.88,
@@ -375,25 +380,28 @@ def plot_loading_tiles(ax, loadings, title, max_rows):
                 facecolor=loading_tile_color(value), edgecolor="none",
             ))
             ax.text(column + 0.5, row + 0.5, f"{value:.2f}", color="white", fontweight="bold",
-                    ha="center", va="center", fontsize=SUMMARY_FONT)
-    ax.set_title(title, fontsize=TITLE_FONTSIZE, fontweight="bold", loc="left", pad=8)
+                    ha="center", va="center", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_title(title, fontsize=style.TITLE_FONTSIZE, fontweight="bold", loc="left", pad=8)
+
+
+def style_centroid_axis(ax):
+    style_axis(ax)
+    ax.tick_params(axis="both", labelsize=style.TICK_LABEL_FONTSIZE)
+    ax.axhline(0, color="gray", linewidth=0.8, linestyle="--")
+    ax.axvline(0, color="gray", linewidth=0.8, linestyle="--")
 
 
 def plot_centroid_scores(ax, centroids, name, explained, title):
     x_column, y_column = f"{name}_PC1", f"{name}_PC2"
     for class_id, row in centroids.iterrows():
         ax.scatter(row[x_column], row[y_column], s=450, color=class_color(class_id),
-                   edgecolor="black", zorder=3)
+                   edgecolor="black", linewidth=1.2, zorder=3)
         ax.annotate(str(int(class_id)), (row[x_column], row[y_column]), xytext=(10, 10),
-                    textcoords="offset points", fontsize=SUMMARY_FONT)
-    ax.axhline(0, color="gray", lw=0.8)
-    ax.axvline(0, color="gray", lw=0.8)
-    ax.set_xlabel(f"{name.title()} PC1 ({explained[0]:.0%})", fontsize=SUMMARY_FONT)
-    ax.set_ylabel(f"{name.title()} PC2 ({explained[1]:.0%})", fontsize=SUMMARY_FONT)
-    ax.set_title(title, fontsize=SUMMARY_FONT + 4, pad=18)
-    ax.tick_params(labelsize=SUMMARY_FONT)
-    ax.grid(color="lightgray", linestyle="--", linewidth=0.5)
-    ax.spines[["top", "right"]].set_visible(False)
+                    textcoords="offset points", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_xlabel(f"{name.title()} PC1 ({explained[0]:.0%})", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_ylabel(f"{name.title()} PC2 ({explained[1]:.0%})", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_title(title, fontsize=style.TITLE_FONTSIZE, fontweight="bold", loc="left", pad=18)
+    style_centroid_axis(ax)
 
 
 def plot_summary_figure(loadings_by_domain, centroids, explained_by_domain, output_path):
@@ -408,13 +416,13 @@ def plot_summary_figure(loadings_by_domain, centroids, explained_by_domain, outp
                          explained_by_domain["activity"], "d) Activity class centroids")
     fig.legend(handles=[Patch(facecolor=POSITIVE_COLOR, label="Positive"),
                         Patch(facecolor=NEGATIVE_COLOR, label="Negative")],
-               title="Sign of scaled loading (shade = magnitude)", title_fontsize=SUMMARY_FONT,
-               loc="lower center", ncol=2, frameon=False, fontsize=SUMMARY_FONT,
+               title="Sign of scaled loading (shade = magnitude)", title_fontsize=style.LEGEND_FONTSIZE,
+               loc="lower center", ncol=2, frameon=False, fontsize=style.LEGEND_FONTSIZE,
                bbox_to_anchor=(0.5, 0.04))
     fig.text(0.5, 0.01, "Scaled loading = eigenvector coefficient \u00d7 \u221aeigenvalue "
              "(\u2248 variable\u2013PC correlation; can slightly exceed 1)",
-             ha="center", va="bottom", fontsize=SUMMARY_FONT - 3)
-    fig.savefig(output_path, dpi=200)
+             ha="center", va="bottom", fontsize=style.LEGEND_FONTSIZE)
+    fig.savefig(output_path, dpi=OUTPUT_DPI)
     plt.close(fig)
 
 
@@ -422,20 +430,16 @@ def plot_pc1_centroids(centroids, explained_by_domain, output_path):
     fig, ax = plt.subplots(figsize=(11, 9))
     for class_id, row in centroids.iterrows():
         ax.scatter(row["structure_PC1"], row["activity_PC1"], s=600, color=class_color(class_id),
-                   edgecolor="black", linewidth=1.4, zorder=3)
+                   edgecolor="black", linewidth=1.2, zorder=3)
         ax.annotate(str(int(class_id)), (row["structure_PC1"], row["activity_PC1"]),
-                    xytext=(12, 12), textcoords="offset points", fontsize=SUMMARY_FONT, fontweight="bold")
-    ax.axhline(0, color="gray", lw=0.8)
-    ax.axvline(0, color="gray", lw=0.8)
-    ax.set_xlabel(f"Structure PC1 ({explained_by_domain['structure'][0]:.0%})", fontsize=SUMMARY_FONT)
-    ax.set_ylabel(f"Activity PC1 ({explained_by_domain['activity'][0]:.0%})", fontsize=SUMMARY_FONT)
-    ax.set_title("Structure PC1 vs Activity PC1: class centroids", fontsize=SUMMARY_FONT + 2,
+                    xytext=(12, 12), textcoords="offset points", fontsize=style.AXIS_LABEL_FONTSIZE, fontweight="bold")
+    ax.set_xlabel(f"Structure PC1 ({explained_by_domain['structure'][0]:.0%})", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_ylabel(f"Activity PC1 ({explained_by_domain['activity'][0]:.0%})", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_title("Structure PC1 vs Activity PC1: class centroids", fontsize=style.TITLE_FONTSIZE,
                  fontweight="bold", loc="left")
-    ax.tick_params(labelsize=SUMMARY_FONT)
-    ax.grid(color="lightgray", linestyle="--", linewidth=0.5)
-    ax.spines[["top", "right"]].set_visible(False)
+    style_centroid_axis(ax)
     fig.tight_layout()
-    fig.savefig(output_path, dpi=200)
+    fig.savefig(output_path, dpi=OUTPUT_DPI)
     plt.close(fig)
 
 
@@ -449,28 +453,24 @@ def plot_scores_figure(loadings_by_domain, centroids, explained_by_domain, outpu
     ax = fig.add_subplot(grid[1, :])
     for class_id, row in centroids.iterrows():
         ax.scatter(row["structure_PC1"], row["activity_PC1"], s=1100, color=class_color(class_id),
-                   edgecolor="black", zorder=3)
+                   edgecolor="black", linewidth=1.2, zorder=3)
         ax.annotate(str(int(class_id)), (row["structure_PC1"], row["activity_PC1"]),
-                    xytext=(16, 16), textcoords="offset points", fontsize=SUMMARY_FONT)
-    ax.axhline(0, color="gray", lw=0.8)
-    ax.axvline(0, color="gray", lw=0.8)
-    ax.set_xlabel(f"Structure PC1 ({explained_by_domain['structure'][0]:.0%})", fontsize=SUMMARY_FONT)
-    ax.set_ylabel(f"Activity PC1 ({explained_by_domain['activity'][0]:.0%})", fontsize=SUMMARY_FONT)
-    ax.set_title("c) Class centroids: Structure PC1 vs Activity PC1", fontsize=TITLE_FONTSIZE,
+                    xytext=(16, 16), textcoords="offset points", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_xlabel(f"Structure PC1 ({explained_by_domain['structure'][0]:.0%})", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_ylabel(f"Activity PC1 ({explained_by_domain['activity'][0]:.0%})", fontsize=style.AXIS_LABEL_FONTSIZE)
+    ax.set_title("c) Class centroids: Structure PC1 vs Activity PC1", fontsize=style.TITLE_FONTSIZE,
                  fontweight="bold", loc="left", pad=8)
-    ax.tick_params(labelsize=SUMMARY_FONT)
-    ax.grid(color="lightgray", linestyle="--", linewidth=0.5)
-    ax.spines[["top", "right"]].set_visible(False)
+    style_centroid_axis(ax)
     fig.legend(handles=[Patch(facecolor=POSITIVE_COLOR, label="Positive"),
                         Patch(facecolor=NEGATIVE_COLOR, label="Negative")],
-               title="Sign of scaled loading (shade = magnitude)", title_fontsize=SUMMARY_FONT,
-               loc="lower center", ncol=2, frameon=False, fontsize=SUMMARY_FONT,
+               title="Sign of scaled loading (shade = magnitude)", title_fontsize=style.LEGEND_FONTSIZE,
+               loc="lower center", ncol=2, frameon=False, fontsize=style.LEGEND_FONTSIZE,
                bbox_to_anchor=(0.5, 0.03))
     fig.text(0.5, 0.01, "Scaled loading = eigenvector coefficient \u00d7 \u221aeigenvalue "
              "(\u2248 variable\u2013PC correlation; can slightly exceed 1)\n"
              "* log1p-transformed before PCA",
-             ha="center", va="bottom", fontsize=SUMMARY_FONT - 3)
-    fig.savefig(output_path, dpi=200)
+             ha="center", va="bottom", fontsize=style.LEGEND_FONTSIZE)
+    fig.savefig(output_path, dpi=OUTPUT_DPI)
     plt.close(fig)
 
 
